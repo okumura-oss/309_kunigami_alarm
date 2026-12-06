@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>309 國神のスマホ アラーム</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; background: #000;
+    overflow: hidden; touch-action: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body { display: flex; align-items: center; justify-content: center; }
+  /* iPhone 14: 390 x 844 pt (1170 x 2532 px @3x) */
+  #screen {
+    position: relative; width: 390px; height: 844px; background: #000;
+    font-family: -apple-system, "SF Pro Display", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    color: #fff; overflow: hidden; transform-origin: center center;
+  }
+
+  /* ステータスバー（左の時刻・通信会社なし／充電100%） */
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 47px; }
+  .status .right {
+    position: absolute; right: 26px; top: 19px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .battery { position: relative; width: 27px; height: 13px; }
+  .battery .body {
+    position: absolute; inset: 0; border-radius: 4px; background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10.5px; font-weight: 700; color: #000; letter-spacing: -0.3px;
+  }
+  .battery .cap {
+    position: absolute; right: -3px; top: 4.5px; width: 1.6px; height: 4px;
+    background: rgba(255,255,255,.45); border-radius: 0 1px 1px 0;
+  }
+
+  /* アラーム表示 */
+  .label {
+    position: absolute; top: 152px; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    color: #8e8e93; font-size: 26px; font-weight: 500; letter-spacing: 1px;
+  }
+  .label svg { width: 30px; height: 30px; }
+  .ringing .label svg { animation: shake .6s ease-in-out infinite; transform-origin: 50% 60%; }
+  @keyframes shake {
+    0%,100% { transform: rotate(0); } 15% { transform: rotate(-14deg); }
+    30% { transform: rotate(12deg); } 45% { transform: rotate(-10deg); }
+    60% { transform: rotate(8deg); } 75% { transform: rotate(-4deg); }
+  }
+  .time {
+    position: absolute; top: 212px; left: 0; right: 0; text-align: center;
+    font-size: 132px; font-weight: 700; letter-spacing: -3px; line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* スヌーズ */
+  .snooze {
+    position: absolute; left: 17px; right: 17px; top: 548px; height: 100px;
+    border-radius: 50px; background: #f0994a;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 26px; font-weight: 700; letter-spacing: 2px;
+    cursor: pointer; transition: transform .1s, filter .1s;
+  }
+  .snooze:active { transform: scale(.98); filter: brightness(.9); }
+
+  /* スライドで停止 */
+  .slider {
+    position: absolute; left: 17px; right: 17px; top: 674px; height: 100px;
+    border-radius: 50px; background: #1c1c1e; overflow: hidden;
+  }
+  .slider .text {
+    position: absolute; left: 112px; top: 0; bottom: 0;
+    display: flex; align-items: center;
+    font-size: 22px; font-weight: 500; letter-spacing: 1px;
+    color: #5a5a5e;
+    background: linear-gradient(90deg, #4a4a4e 0%, #4a4a4e 40%, #b0b0b5 50%, #4a4a4e 60%, #4a4a4e 100%);
+    background-size: 250% 100%; -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 2.6s linear infinite;
+  }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  .knob {
+    position: absolute; left: 4px; top: 4px; width: 92px; height: 92px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 35%, #2e2e30, #121213 70%);
+    box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 -2px 6px rgba(240,153,74,.35) inset, 0 4px 14px rgba(0,0,0,.6);
+    display: flex; align-items: center; justify-content: center; cursor: grab;
+  }
+  .knob::after {
+    content: ""; width: 30px; height: 30px; border-radius: 4px; background: #fff;
+    box-shadow: 0 0 10px rgba(255,255,255,.35);
+  }
+  .knob.drag { cursor: grabbing; }
+
+  /* 停止後 */
+  #off {
+    position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none;
+    transition: opacity .45s ease;
+  }
+  #off.show { opacity: 1; pointer-events: auto; }
+
+  /* 撮影用：PNG書き出し時 */
+  .export body, .export #screen { transform: none !important; }
+</style>
+</head>
+<body>
+<div id="screen" class="ringing">
+  <div class="status">
+    <div class="right">
+      <!-- 電波 -->
+      <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".8" fill="#fff"/><rect x="5" y="5.5" width="3" height="6.5" rx=".8" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx=".8" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx=".8" fill="#fff"/></svg>
+      <!-- Wi-Fi -->
+      <svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.3c2.4 0 4.6.9 6.3 2.5l1.2-1.2C14 1.6 11.4.6 8.5.6S3 1.6 1 3.6l1.2 1.2C3.9 3.2 6.1 2.3 8.5 2.3z" fill="#fff"/><path d="M8.5 5.6c1.5 0 2.9.6 3.9 1.5l1.2-1.2c-1.4-1.3-3.2-2-5.1-2s-3.7.7-5.1 2l1.2 1.2c1-.9 2.4-1.5 3.9-1.5z" fill="#fff"/><path d="M8.5 8.9c.7 0 1.3.3 1.7.7L8.5 11.3 6.8 9.6c.4-.4 1-.7 1.7-.7z" fill="#fff"/></svg>
+      <!-- 電池 100% -->
+      <div class="battery"><div class="body">100</div><div class="cap"></div></div>
+    </div>
+  </div>
+
+  <div class="label">
+    <svg viewBox="0 0 24 24" fill="#8e8e93"><path d="M5.3 2.6 2.2 5.2l1.3 1.5 3.1-2.6zM18.7 2.6l-1.3 1.5 3.1 2.6 1.3-1.5zM12 4.5a8 8 0 0 0-5.6 13.7L4.9 19.7l1.4 1.4 1.6-1.6a8 8 0 0 0 8.2 0l1.6 1.6 1.4-1.4-1.5-1.5A8 8 0 0 0 12 4.5zm-1 3.5h2v4.6l3.3 2-1 1.7L11 13.7z"/></svg>
+    アラーム
+  </div>
+  <div class="time">06:00</div>
+
+  <div class="snooze" id="snooze">スヌーズ</div>
+
+  <div class="slider" id="slider">
+    <div class="text" id="sliderText">スライドで停止</div>
+    <div class="knob" id="knob"></div>
+  </div>
+
+  <div id="off"></div>
+</div>
+
+<script>
+(function () {
+  const screen = document.getElementById('screen');
+  const off = document.getElementById('off');
+  const knob = document.getElementById('knob');
+  const slider = document.getElementById('slider');
+  const text = document.getElementById('sliderText');
+
+  // 端末の画面サイズに合わせて拡大縮小（iPhone 14では等倍）
+  function fit() {
+    if (document.documentElement.classList.contains('export')) return;
+    const s = Math.min(window.innerWidth / 390, window.innerHeight / 844);
+    screen.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  function stop() {
+    screen.classList.remove('ringing');
+    off.classList.add('show');
+  }
+  function reset() {
+    off.classList.remove('show');
+    screen.classList.add('ringing');
+    knob.style.transition = 'none'; knob.style.left = '4px'; text.style.opacity = 1;
+  }
+
+  // スライドで停止
+  let dragging = false, startX = 0, startLeft = 4;
+  const maxLeft = () => slider.clientWidth - knob.clientWidth - 4;
+  function pt(e) { return (e.touches ? e.touches[0] : e).clientX / (screen.getBoundingClientRect().width / 390); }
+  function down(e) { dragging = true; startX = pt(e); startLeft = knob.offsetLeft; knob.style.transition = 'none'; knob.classList.add('drag'); e.preventDefault(); }
+  function move(e) {
+    if (!dragging) return;
+    const x = Math.max(4, Math.min(maxLeft(), startLeft + pt(e) - startX));
+    knob.style.left = x + 'px';
+    text.style.opacity = Math.max(0, 1 - (x - 4) / 140);
+  }
+  function up() {
+    if (!dragging) return; dragging = false; knob.classList.remove('drag');
+    if (knob.offsetLeft >= maxLeft() * 0.85) {
+      knob.style.transition = 'left .12s ease-out'; knob.style.left = maxLeft() + 'px';
+      setTimeout(stop, 150);
+    } else {
+      knob.style.transition = 'left .3s cubic-bezier(.2,.8,.2,1)'; knob.style.left = '4px'; text.style.opacity = 1;
+    }
+  }
+  knob.addEventListener('mousedown', down); knob.addEventListener('touchstart', down, { passive: false });
+  window.addEventListener('mousemove', move); window.addEventListener('touchmove', move, { passive: false });
+  window.addEventListener('mouseup', up); window.addEventListener('touchend', up);
+
+  // スヌーズをタップしても画面を消す
+  document.getElementById('snooze').addEventListener('click', stop);
+
+  // 黒画面をダブルタップで最初に戻る（テイク用リセット）
+  let last = 0;
+  off.addEventListener('click', () => { const n = Date.now(); if (n - last < 350) reset(); last = n; });
+})();
+</script>
+</body>
+</html>
